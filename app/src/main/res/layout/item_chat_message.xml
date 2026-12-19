@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rowRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="6dp"
+    android:layout_marginVertical="2dp"
+    android:background="@color/surface_dark"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="6dp">
+
+    <LinearLayout
+        android:id="@+id/userTextArea"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvPlatform"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_badge_round"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="1dp"
+                android:text="YT"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRole"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_badge_round"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="1dp"
+                android:text="MOD"
+                android:textColor="@color/text_primary"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvAuthor"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Username"
+                android:textColor="@color/accent_mod"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="03:40"
+                android:textColor="@color/text_muted"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Message text"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 3 Compact Per-User Buttons: Play, Skip, Mute -->
+    <ImageButton
+        android:id="@+id/btnPlayMsg"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="5dp"
+        android:background="@drawable/bg_circle_subtle"
+        android:contentDescription="Play User Message"
+        android:padding="6dp"
+        android:src="@drawable/ic_play"
+        app:tint="@color/accent_green" />
+
+    <ImageButton
+        android:id="@+id/btnSkipMsgUser"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="3dp"
+        android:background="@drawable/bg_circle_subtle"
+        android:contentDescription="Skip This User"
+        android:padding="6dp"
+        android:src="@drawable/ic_skip_next"
+        app:tint="@color/accent_gold" />
+
+    <ImageButton
+        android:id="@+id/btnMuteUser"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="3dp"
+        android:background="@drawable/bg_circle_subtle"
+        android:contentDescription="Mute User"
+        android:padding="6dp"
+        android:src="@drawable/ic_mute"
+        app:tint="@color/text_secondary" />
+</LinearLayout>
