@@ -124,7 +124,8 @@ class YouTubeOAuthClient(
             http.newCall(req).execute().use { resp ->
                 if (resp.code == 401 && activeAccount != null) {
                     GoogleAuthUtil.clearToken(context, token)
-                    token = fetchToken(activeAccount!!) ?: token
+                    val acct = activeAccount
+                    if (acct != null) token = fetchToken(acct) ?: token
                     scheduleNext(token, 3000L)
                     return
                 }

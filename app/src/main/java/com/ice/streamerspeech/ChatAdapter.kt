@@ -41,8 +41,17 @@ class ChatAdapter(
 
     var activeMessageId: String? = null
         set(value) {
+            if (field == value) return
+            val oldId = field
             field = value
-            notifyDataSetChanged()
+            if (oldId != null) {
+                val oldIdx = items.indexOfFirst { it.id == oldId }
+                if (oldIdx >= 0) notifyItemChanged(oldIdx)
+            }
+            if (value != null) {
+                val newIdx = items.indexOfFirst { it.id == value }
+                if (newIdx >= 0) notifyItemChanged(newIdx)
+            }
         }
 
     fun addMessage(msg: ChatMessage) {

@@ -141,13 +141,15 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
             .build()
         googleSignInClient = GoogleSignIn.getClient(this, gso)
 
-        statsPoller = StreamStatsPoller { isLive, viewers ->
+        statsPoller = StreamStatsPoller { isLiveExplicit, viewers ->
             runOnUiThread {
-                currentViewers = viewers
-                if (isLive) {
-                    setLiveStatus("LIVE", viewers)
-                } else if (currentLiveState == "LIVE") {
-                    setLiveStatus("OFFLINE", viewers)
+                if (viewers != null) currentViewers = viewers
+                when (isLiveExplicit) {
+                    true -> setLiveStatus("LIVE", currentViewers)
+                    false -> setLiveStatus("OFFLINE", currentViewers)
+                    null -> if (currentLiveState == "LIVE" && currentViewers != null) {
+                        setLiveStatus("LIVE", currentViewers)
+                    }
                 }
             }
         }
@@ -547,11 +549,17 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
 
     private fun extractYouTubeId(input: String): String {
         val s = input.trim()
-        if (s.isEmpty() || s.startsWith("@")) return s
+        if (s.isEmpty()) return s
+        // Handle direct @handle (e.g. @VULTUREZONE)
+        if (s.startsWith("@")) return s.substringBefore("/").substringBefore("?").trim()
+        // Handle full channel handle URL (e.g. https://www.youtube.com/@VULTUREZONE/live)
+        Regex("youtube\\.com/(@[A-Za-z0-9_.-]+)", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.getOrNull(1)?.let { return it }
         val patterns = listOf(
             Regex("v=([a-zA-Z0-9_-]{11})"),
             Regex("youtu\\.be/([a-zA-Z0-9_-]{11})"),
-            Regex("live/([a-zA-Z0-9_-]{11})")
+            Regex("live/([a-zA-Z0-9_-]{11})"),
+            Regex("shorts/([a-zA-Z0-9_-]{11})")
         )
         for (p in patterns) {
             val m = p.find(s)
@@ -586,8 +594,11 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         } else if (cfg.youtubeId.isNotBlank()) {
             val yt = extractYouTubeId(cfg.youtubeId)
             if (yt.startsWith("@")) {
+                setLiveStatus("CONNECTING", null)
                 binding.ytWebView.loadUrl("https://www.youtube.com/$yt/live")
             } else {
+                setLiveStatus("CONNECTING", null)
+                if (yt.length == 11) statsPoller.start(yt)
                 binding.ytWebView.loadUrl("https://www.youtube.com/live_chat?is_popout=1&v=$yt")
             }
         }
@@ -823,6 +834,11 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         ytOAuthClient.stop()
         twitchClient.disconnect()
         kickClient.disconnect()
+        try {
+            binding.ytWebView.stopLoading()
+            binding.ytWebView.destroy()
+        } catch (_: Exception) {
+        }
         if (bound) {
             ttsService?.listener = null
             unbindService(serviceConn)

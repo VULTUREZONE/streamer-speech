@@ -158,20 +158,24 @@ class ObsOverlayServer(private val port: Int = 8765) {
 <meta charset="utf-8" />
 <title>StreamerSpeech OBS Overlay</title>
 <style>
-  html, body { margin:0; padding:0; background:transparent; font-family: system-ui, -apple-system, sans-serif; overflow:hidden; }
-  #feed { display:flex; flex-direction:column; gap:6px; padding:12px; max-width:440px; }
-  .row { display:flex; align-items:flex-start; gap:8px; background:rgba(15,18,26,0.86); color:#f8fafc; border-left:3px solid #6366f1; border-radius:8px; padding:7px 10px; font-size:14px; line-height:1.3; backdrop-filter:blur(4px); }
-  .avatar { width:24px; height:24px; border-radius:50%; object-fit:cover; flex-shrink:0; margin-top:2px; background:#252c3d; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; font-family: system-ui, -apple-system, sans-serif; overflow:hidden; }
+  #feed { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:flex-end; gap:6px; padding:12px; box-sizing:border-box; width:100%; overflow:hidden; }
+  .row { display:flex; align-items:flex-start; gap:8px; background:transparent; color:#ffffff; border:none; border-radius:0; padding:3px 4px; font-size:15px; line-height:1.3; text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85), -1px -1px 0 rgba(0,0,0,0.75), 1px -1px 0 rgba(0,0,0,0.75), -1px 1px 0 rgba(0,0,0,0.75), 1px 1px 0 rgba(0,0,0,0.75); }
+  .avatar { width:24px; height:24px; border-radius:50%; object-fit:cover; flex-shrink:0; margin-top:1px; background:rgba(0,0,0,0.35); box-shadow: 0 1px 4px rgba(0,0,0,0.85); }
   .content { flex:1; min-width:0; }
-  .row.YT { border-left-color:#ef4444; }
-  .row.TW { border-left-color:#9146ff; }
-  .row.KK { border-left-color:#53fc18; }
-  .meta { font-size:11px; color:#94a3b8; margin-bottom:2px; font-weight:700; }
+  .meta { font-size:12px; margin-bottom:1px; font-weight:800; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+  .author { font-weight:800; }
+  .msg-text { font-weight:600; word-break:break-word; }
   .badge { display:inline-block; padding:1px 5px; border-radius:4px; font-size:9px; margin-right:5px; color:#fff; background:#334155; }
   .badge.YT { background:#ef4444; }
   .badge.TW { background:#9146ff; }
   .badge.KK { background:#53fc18; color:#000; }
   .role { background:#f59e0b; color:#000; }
+  @keyframes slideIn {
+    0% { opacity: 0; transform: translateX(-48px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  .row.entering { animation: slideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
 </style>
 </head>
 <body>
@@ -179,7 +183,16 @@ class ObsOverlayServer(private val port: Int = 8765) {
 <script>
 let lastSeq = 0;
 let lastClear = 0;
+const renderedSeqs = new Set();
 const feed = document.getElementById('feed');
+
+const USER_COLORS = ['#60a5fa','#34d399','#fbbf24','#fb7185','#a78bfa','#22d3ee','#a3e635','#fdba74','#f472b6','#fde047','#2dd4bf','#f87171'];
+function userColor(name) {
+  const s = (name || '').toLowerCase();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return USER_COLORS[Math.abs(h) % USER_COLORS.length];
+}
 
 function speak(text, rate, pitch) {
   if (!text || !('speechSynthesis' in window)) return;
@@ -211,10 +224,12 @@ async function poll() {
       }
     }
     if (d.chatOn) {
-      feed.innerHTML = '';
       msgs.slice(-10).forEach(m => {
+        if (renderedSeqs.has(m.seq)) return;
+        renderedSeqs.add(m.seq);
         const div = document.createElement('div');
-        div.className = 'row ' + m.platform;
+        div.className = 'row ' + (m.platform || '') + ' entering';
+        div.dataset.seq = String(m.seq);
         if (m.avatarUrl) {
           const img = document.createElement('img');
           img.className = 'avatar';
@@ -226,14 +241,31 @@ async function poll() {
         wrap.className = 'content';
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.innerHTML = '<span class="badge ' + m.platform + '">' + m.platform + '</span>' +
-          (m.role ? '<span class="badge role">' + m.role + '</span>' : '') + m.author;
+        const pBadge = document.createElement('span');
+        pBadge.className = 'badge ' + (m.platform || '');
+        pBadge.textContent = m.platform || '';
+        meta.appendChild(pBadge);
+        if (m.role) {
+          const rBadge = document.createElement('span');
+          rBadge.className = 'badge role';
+          rBadge.textContent = m.role;
+          meta.appendChild(rBadge);
+        }
+        const authorSpan = document.createElement('span');
+        authorSpan.className = 'author';
+        authorSpan.style.color = userColor(m.author);
+        authorSpan.textContent = m.author || '';
+        meta.appendChild(authorSpan);
         const body = document.createElement('div');
+        body.className = 'msg-text';
         body.textContent = m.text;
         wrap.appendChild(meta);
         wrap.appendChild(body);
         div.appendChild(wrap);
         feed.appendChild(div);
+        while (feed.children.length > 10) {
+          feed.removeChild(feed.firstElementChild);
+        }
       });
     }
   } catch (e) {}
