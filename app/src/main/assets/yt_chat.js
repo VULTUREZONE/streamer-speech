@@ -4,7 +4,7 @@
 
   const seenIds = new Set();
   let notifiedAuth = false;
-  let switchedLiveChat = false;
+  let currentItems = null;
 
   function triggerAuthFallback(reason) {
     if (notifiedAuth) return;
@@ -12,32 +12,6 @@
     if (window.YTBridge && window.YTBridge.onNeedAuth) {
       window.YTBridge.onNeedAuth(reason);
     }
-  }
-
-  function trySwitchToLiveChat() {
-    if (switchedLiveChat) return;
-    try {
-      const label = document.querySelector('#view-selector #label-text, yt-live-chat-header-renderer #label-text');
-      if (label && label.textContent && label.textContent.toLowerCase().includes('live chat')) {
-        switchedLiveChat = true;
-        return;
-      }
-      const trigger = document.querySelector('#view-selector #trigger, yt-live-chat-header-renderer yt-dropdown-menu #trigger');
-      if (!trigger) return;
-      trigger.click();
-      setTimeout(() => {
-        try {
-          const items = Array.from(document.querySelectorAll('tp-yt-paper-listbox a, yt-live-chat-header-renderer tp-yt-paper-item'));
-          const liveItem = items.find(el => (el.textContent || '').toLowerCase().includes('live chat'));
-          if (liveItem) {
-            liveItem.click();
-            switchedLiveChat = true;
-          } else {
-            document.body && document.body.click();
-          }
-        } catch (e) {}
-      }, 300);
-    } catch (e) {}
   }
 
   function extractAvatar(node) {
@@ -144,6 +118,13 @@
     }
   });
 
+  function observeItems(items) {
+    if (currentItems === items) return;
+    currentItems = items;
+    observer.disconnect();
+    observer.observe(items, { childList: true, subtree: true });
+  }
+
   let attempts = 0;
   function attach() {
     attempts++;
@@ -157,11 +138,17 @@
       setTimeout(attach, 1000);
       return;
     }
-    observer.observe(items, { childList: true, subtree: true });
-    setTimeout(trySwitchToLiveChat, 600);
+    observeItems(items);
     if (window.YTBridge && window.YTBridge.onStatus) {
       window.YTBridge.onStatus('Public chat connected (0 quota)');
     }
+    // Re-attach automatically if YouTube ever replaces the chat list DOM node
+    setInterval(() => {
+      const latest = document.querySelector('#items.yt-live-chat-item-list-renderer');
+      if (latest && (!currentItems || !currentItems.isConnected || latest !== currentItems)) {
+        observeItems(latest);
+      }
+    }, 2000);
   }
 
   attach();
