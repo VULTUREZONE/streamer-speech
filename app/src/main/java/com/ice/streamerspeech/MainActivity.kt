@@ -706,7 +706,8 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
                     isMod = obj.get("isMod")?.asBoolean ?: false,
                     isMember = obj.get("isMember")?.asBoolean ?: false,
                     isSuperChat = obj.get("isSuperChat")?.asBoolean ?: false,
-                    superAmount = obj.get("superAmount")?.asString ?: ""
+                    superAmount = obj.get("superAmount")?.asString ?: "",
+                    avatarUrl = obj.get("avatarUrl")?.asString ?: ""
                 )
                 runOnUiThread { onIncomingMessage(msg) }
             } catch (_: Exception) {

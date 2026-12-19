@@ -1,12 +1,28 @@
 package com.ice.streamerspeech
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.ice.streamerspeech.databinding.ItemChatMessageBinding
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 class ChatAdapter(
     private val onPlayClick: (ChatMessage) -> Unit,
@@ -18,6 +34,11 @@ class ChatAdapter(
 ) : RecyclerView.Adapter<ChatAdapter.VH>() {
 
     private val items = mutableListOf<ChatMessage>()
+    private val avatarClient = OkHttpClient()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val avatarCache = LruCache<String, Bitmap>(80)
+    private val inFlight = ConcurrentHashMap.newKeySet<String>()
+
     var activeMessageId: String? = null
         set(value) {
             field = value
@@ -48,6 +69,50 @@ class ChatAdapter(
         val msg = items[position]
         val b = holder.binding
         val ctx = b.root.context
+
+        // Avatar (real YouTube DP when available, colored initial fallback otherwise)
+        val initial = msg.author.trim().removePrefix("@").firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+        b.tvAvatarFallback.text = initial
+        val url = msg.avatarUrl.trim()
+        b.ivAvatar.tag = url
+
+        val cached = if (url.isNotEmpty()) avatarCache.get(url) else null
+        if (cached != null) {
+            b.ivAvatar.setImageBitmap(cached)
+            b.ivAvatar.visibility = View.VISIBLE
+            b.tvAvatarFallback.visibility = View.GONE
+        } else {
+            b.ivAvatar.setImageDrawable(null)
+            b.ivAvatar.visibility = View.GONE
+            b.tvAvatarFallback.visibility = View.VISIBLE
+            if (url.startsWith("http") && inFlight.add(url)) {
+                val req = Request.Builder().url(url).build()
+                avatarClient.newCall(req).enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        inFlight.remove(url)
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        inFlight.remove(url)
+                        response.use { res ->
+                            if (!res.isSuccessful) return
+                            val bytes = res.body?.bytes() ?: return
+                            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+                            val circle = toCircleBitmap(raw)
+                            if (circle != raw) raw.recycle()
+                            avatarCache.put(url, circle)
+                            mainHandler.post {
+                                if (b.ivAvatar.tag == url) {
+                                    b.ivAvatar.setImageBitmap(circle)
+                                    b.ivAvatar.visibility = View.VISIBLE
+                                    b.tvAvatarFallback.visibility = View.GONE
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+        }
 
         b.tvPlatform.text = msg.platform.badge
         val platColor = when (msg.platform) {
@@ -108,9 +173,22 @@ class ChatAdapter(
         )
 
         b.userTextArea.setOnClickListener { onUserTap(msg) }
+        b.avatarContainer.setOnClickListener { onUserTap(msg) }
         b.btnPlayMsg.setOnClickListener { onPlayClick(msg) }
         b.btnSkipMsgUser.setOnClickListener { onSkipUserClick(msg) }
         b.btnMuteUser.setOnClickListener { onMuteClick(msg) }
+    }
+
+    private fun toCircleBitmap(src: Bitmap): Bitmap {
+        val size = minOf(src.width, src.height).coerceAtLeast(1)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        paint.shader = shader
+        val r = size / 2f
+        canvas.drawCircle(r, r, r, paint)
+        return out
     }
 
     class VH(val binding: ItemChatMessageBinding) : RecyclerView.ViewHolder(binding.root)

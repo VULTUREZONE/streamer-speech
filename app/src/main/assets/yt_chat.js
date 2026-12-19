@@ -4,12 +4,52 @@
 
   const seenIds = new Set();
   let notifiedAuth = false;
+  let switchedLiveChat = false;
 
   function triggerAuthFallback(reason) {
     if (notifiedAuth) return;
     notifiedAuth = true;
     if (window.YTBridge && window.YTBridge.onNeedAuth) {
       window.YTBridge.onNeedAuth(reason);
+    }
+  }
+
+  function trySwitchToLiveChat() {
+    if (switchedLiveChat) return;
+    try {
+      const label = document.querySelector('#view-selector #label-text, yt-live-chat-header-renderer #label-text');
+      if (label && label.textContent && label.textContent.toLowerCase().includes('live chat')) {
+        switchedLiveChat = true;
+        return;
+      }
+      const trigger = document.querySelector('#view-selector #trigger, yt-live-chat-header-renderer yt-dropdown-menu #trigger');
+      if (!trigger) return;
+      trigger.click();
+      setTimeout(() => {
+        try {
+          const items = Array.from(document.querySelectorAll('tp-yt-paper-listbox a, yt-live-chat-header-renderer tp-yt-paper-item'));
+          const liveItem = items.find(el => (el.textContent || '').toLowerCase().includes('live chat'));
+          if (liveItem) {
+            liveItem.click();
+            switchedLiveChat = true;
+          } else {
+            document.body && document.body.click();
+          }
+        } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+
+  function extractAvatar(node) {
+    try {
+      const img = node.querySelector('#author-photo img#img, #author-photo img, yt-img-shadow img');
+      if (!img) return '';
+      let url = (img.getAttribute('src') || img.getAttribute('data-src') || img.src || '').trim();
+      if (!url || url.startsWith('data:')) return '';
+      if (url.startsWith('//')) url = 'https:' + url;
+      return url;
+    } catch (e) {
+      return '';
     }
   }
 
@@ -55,6 +95,7 @@
     const amountEl = node.querySelector('#purchase-amount');
 
     const author = authorEl ? authorEl.textContent.trim() : 'Viewer';
+    const avatarUrl = extractAvatar(node);
     let message = '';
     if (msgEl) {
       message = Array.from(msgEl.childNodes).map(c => {
@@ -82,6 +123,7 @@
         id: msgId,
         author: author,
         message: message,
+        avatarUrl: avatarUrl,
         isOwner: isOwner,
         isMod: isMod,
         isMember: isMember,
@@ -116,6 +158,7 @@
       return;
     }
     observer.observe(items, { childList: true, subtree: true });
+    setTimeout(trySwitchToLiveChat, 600);
     if (window.YTBridge && window.YTBridge.onStatus) {
       window.YTBridge.onStatus('Public chat connected (0 quota)');
     }

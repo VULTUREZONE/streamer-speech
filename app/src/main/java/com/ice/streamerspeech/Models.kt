@@ -16,7 +16,8 @@ data class ChatMessage(
     val isMod: Boolean = false,
     val isMember: Boolean = false,
     val isSuperChat: Boolean = false,
-    val superAmount: String = ""
+    val superAmount: String = "",
+    val avatarUrl: String = ""
 ) {
     val isPriority: Boolean
         get() = isOwner || isMod || isSuperChat
@@ -47,7 +48,7 @@ data class AppConfig(
     var speechRate: Float = 1.0f,
     var pitch: Float = 1.0f,
     var readUsername: Boolean = true,
-    var personalityVoice: Boolean = true,
+    var personalityVoice: Boolean = false,
     var skipLinksAndCommands: Boolean = true,
     var priorityQueue: Boolean = true,
     var maxChars: Int = 140,

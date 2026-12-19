@@ -12,6 +12,33 @@
     android:paddingHorizontal="8dp"
     android:paddingVertical="6dp">
 
+    <!-- Compact Circular Profile Avatar -->
+    <FrameLayout
+        android:id="@+id/avatarContainer"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="7dp"
+        android:background="@drawable/bg_circle_subtle">
+
+        <TextView
+            android:id="@+id/tvAvatarFallback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="V"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/ivAvatar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Profile picture"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
+
     <LinearLayout
         android:id="@+id/userTextArea"
         android:layout_width="0dp"

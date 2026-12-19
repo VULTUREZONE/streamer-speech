@@ -20,7 +20,8 @@ class ObsOverlayServer(private val port: Int = 8765) {
         val role: String,
         val author: String,
         val text: String,
-        val speakText: String
+        val speakText: String,
+        val avatarUrl: String = ""
     )
 
     private val gson = Gson()
@@ -71,7 +72,8 @@ class ObsOverlayServer(private val port: Int = 8765) {
             role = msg.primaryRoleLabel() ?: "",
             author = msg.author,
             text = msg.text,
-            speakText = speakText ?: ""
+            speakText = speakText ?: "",
+            avatarUrl = msg.avatarUrl
         )
         synchronized(recentMessages) {
             recentMessages.addLast(item)
@@ -158,7 +160,9 @@ class ObsOverlayServer(private val port: Int = 8765) {
 <style>
   html, body { margin:0; padding:0; background:transparent; font-family: system-ui, -apple-system, sans-serif; overflow:hidden; }
   #feed { display:flex; flex-direction:column; gap:6px; padding:12px; max-width:440px; }
-  .row { background:rgba(15,18,26,0.86); color:#f8fafc; border-left:3px solid #6366f1; border-radius:8px; padding:7px 10px; font-size:14px; line-height:1.3; backdrop-filter:blur(4px); }
+  .row { display:flex; align-items:flex-start; gap:8px; background:rgba(15,18,26,0.86); color:#f8fafc; border-left:3px solid #6366f1; border-radius:8px; padding:7px 10px; font-size:14px; line-height:1.3; backdrop-filter:blur(4px); }
+  .avatar { width:24px; height:24px; border-radius:50%; object-fit:cover; flex-shrink:0; margin-top:2px; background:#252c3d; }
+  .content { flex:1; min-width:0; }
   .row.YT { border-left-color:#ef4444; }
   .row.TW { border-left-color:#9146ff; }
   .row.KK { border-left-color:#53fc18; }
@@ -211,14 +215,24 @@ async function poll() {
       msgs.slice(-10).forEach(m => {
         const div = document.createElement('div');
         div.className = 'row ' + m.platform;
+        if (m.avatarUrl) {
+          const img = document.createElement('img');
+          img.className = 'avatar';
+          img.src = m.avatarUrl;
+          img.onerror = () => { img.style.display = 'none'; };
+          div.appendChild(img);
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'content';
         const meta = document.createElement('div');
         meta.className = 'meta';
         meta.innerHTML = '<span class="badge ' + m.platform + '">' + m.platform + '</span>' +
           (m.role ? '<span class="badge role">' + m.role + '</span>' : '') + m.author;
         const body = document.createElement('div');
         body.textContent = m.text;
-        div.appendChild(meta);
-        div.appendChild(body);
+        wrap.appendChild(meta);
+        wrap.appendChild(body);
+        div.appendChild(wrap);
         feed.appendChild(div);
       });
     }
