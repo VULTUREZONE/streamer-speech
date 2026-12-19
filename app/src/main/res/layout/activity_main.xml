@@ -37,9 +37,24 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="StreamerSpeech"
                 android:textColor="@color/text_primary"
-                android:textSize="14sp"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvLiveStatusPill"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_pill"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="7dp"
+                android:text="● OFFLINE"
+                android:textColor="@color/text_muted"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -99,7 +114,8 @@
             android:id="@+id/ytWebView"
             android:layout_width="1dp"
             android:layout_height="1dp"
-            android:visibility="gone" />
+            android:alpha="0"
+            android:visibility="invisible" />
 
         <!-- Full-height Smooth Chat Feed -->
         <FrameLayout

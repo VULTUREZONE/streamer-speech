@@ -50,6 +50,9 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
     private lateinit var adapter: ChatAdapter
     private lateinit var googleSignInClient: GoogleSignInClient
     private lateinit var ytOAuthClient: YouTubeOAuthClient
+    private lateinit var statsPoller: StreamStatsPoller
+    private var currentLiveState = "OFFLINE"
+    private var currentViewers: Int? = null
     private val obsServer = ObsOverlayServer(8765)
 
     private val twitchClient = TwitchChatClient { msg -> runOnUiThread { onIncomingMessage(msg) } }
@@ -138,10 +141,26 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
             .build()
         googleSignInClient = GoogleSignIn.getClient(this, gso)
 
+        statsPoller = StreamStatsPoller { isLive, viewers ->
+            runOnUiThread {
+                currentViewers = viewers
+                if (isLive) {
+                    setLiveStatus("LIVE", viewers)
+                } else if (currentLiveState == "LIVE") {
+                    setLiveStatus("OFFLINE", viewers)
+                }
+            }
+        }
+
         ytOAuthClient = YouTubeOAuthClient(
             context = this,
             onMessage = { msg -> onIncomingMessage(msg) },
-            onStatus = { status -> Toast.makeText(this, status, Toast.LENGTH_SHORT).show() }
+            onStatus = { status ->
+                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
+                if (status.contains("connected", ignoreCase = true)) {
+                    setLiveStatus("LIVE", currentViewers)
+                }
+            }
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -202,6 +221,8 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
                 if ((currentUrl.contains("/watch?v=") || currentUrl.contains("/live/")) && !currentUrl.contains("live_chat")) {
                     val vid = extractYouTubeId(currentUrl)
                     if (vid.length == 11) {
+                        statsPoller.start(vid)
+                        setLiveStatus("CONNECTING", null)
                         view?.loadUrl("https://www.youtube.com/live_chat?is_popout=1&v=$vid")
                         return
                     }
@@ -555,6 +576,7 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
 
     private fun reconnectAll() {
         val cfg = configManager.load()
+        statsPoller.stop()
         ytOAuthClient.stop()
         usingOAuthNow = false
         updateStatusLabels()
@@ -604,6 +626,7 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         }
         d.btnGoogleSignOut.setOnClickListener {
             googleSignInClient.signOut().addOnCompleteListener {
+                statsPoller.stop()
                 ytOAuthClient.stop()
                 usingOAuthNow = false
                 updateStatusLabels()
@@ -755,6 +778,7 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         @JavascriptInterface
         fun onNeedAuth(reason: String) {
             runOnUiThread {
+                setLiveStatus("OFFLINE", null)
                 if (configManager.load().autoFallbackOAuth) {
                     startOAuthIfSignedIn(reason)
                 }
@@ -763,12 +787,39 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
 
         @JavascriptInterface
         fun onStatus(msg: String) {
-            runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                if (msg.contains("connected", ignoreCase = true)) {
+                    setLiveStatus("LIVE", currentViewers)
+                }
+            }
+        }
+    }
+
+    private fun setLiveStatus(state: String, viewers: Int? = currentViewers) {
+        currentLiveState = state
+        currentViewers = viewers
+        val pill = binding.tvLiveStatusPill
+        when (state) {
+            "LIVE" -> {
+                val vText = if (viewers != null) " • 👁 $viewers" else ""
+                pill.text = "● LIVE$vText"
+                pill.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
+            }
+            "CONNECTING" -> {
+                pill.text = "● WAIT"
+                pill.setTextColor(ContextCompat.getColor(this, R.color.accent_gold))
+            }
+            else -> {
+                pill.text = "● OFFLINE"
+                pill.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            }
         }
     }
 
     override fun onDestroy() {
         obsServer.stop()
+        statsPoller.shutdown()
         ytOAuthClient.stop()
         twitchClient.disconnect()
         kickClient.disconnect()
