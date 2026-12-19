@@ -386,6 +386,42 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         adapter.refreshStates()
     }
 
+
+    private fun showCustomNameDialog(author: String) {
+        val cfg = configManager.load()
+        val key = author.trim()
+        val current = cfg.customNames.entries.firstOrNull {
+            it.key.equals(key, ignoreCase = true)
+        }?.value ?: configManager.cleanUsernameForSpeech(author, cfg)
+
+        val input = android.widget.EditText(this).apply {
+            hint = "How TTS should say this name"
+            setText(current)
+            setSelection(text.length)
+            setPadding(48, 32, 48, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pronounce $author as")
+            .setMessage("Leave blank to reset to automatic splitting.")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val valText = input.text.toString().trim()
+                val existingKey = cfg.customNames.keys.firstOrNull { it.equals(key, ignoreCase = true) }
+                if (valText.isEmpty()) {
+                    if (existingKey != null) cfg.customNames.remove(existingKey)
+                    Toast.makeText(this, "Reset pronunciation for $author", Toast.LENGTH_SHORT).show()
+                } else {
+                    if (existingKey != null) cfg.customNames.remove(existingKey)
+                    cfg.customNames[key] = valText
+                    Toast.makeText(this, "$author → $valText", Toast.LENGTH_SHORT).show()
+                }
+                configManager.save(cfg)
+                ttsService?.updateConfig(cfg)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun showUserQuickActions(msg: ChatMessage) {
         val cfg = configManager.load()
         val muted = configManager.isUserMuted(msg.author, cfg)
@@ -396,7 +432,8 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
             "▶ Play this message now",
             if (isFocused) "✕ Stop focusing ${msg.author}" else "★ Focus (read ONLY ${msg.author})",
             "⏭ Skip queued messages from ${msg.author}",
-            if (muted) "🔊 Unmute ${msg.author}" else "🔇 Mute ${msg.author}"
+            if (muted) "🔊 Unmute ${msg.author}" else "🔇 Mute ${msg.author}",
+            "🎤 Pronounce name as..."
         )
 
         AlertDialog.Builder(this)
@@ -411,6 +448,7 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
                         Toast.makeText(this, "Skipped ${msg.author}", Toast.LENGTH_SHORT).show()
                     }
                     3 -> toggleMuteUser(msg.author)
+                    4 -> showCustomNameDialog(msg.author)
                 }
             }
             .show()

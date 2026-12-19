@@ -143,7 +143,7 @@ class TtsService : Service(), TextToSpeech.OnInitListener {
 
     fun speakNow(msg: ChatMessage) {
         val body = if (config.readUsername) {
-            val cleanUser = configManager.cleanUsernameForSpeech(msg.author)
+            val cleanUser = configManager.cleanUsernameForSpeech(msg.author, config)
             "$cleanUser: ${msg.text}"
         } else {
             msg.text

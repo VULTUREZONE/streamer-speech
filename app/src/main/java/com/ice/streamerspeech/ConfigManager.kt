@@ -8,6 +8,10 @@ class ConfigManager(context: Context) {
     private val prefs = context.getSharedPreferences("streamerspeech_cfg", Context.MODE_PRIVATE)
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
 
+    init {
+        NameSplitter.init(context.applicationContext)
+    }
+
     fun load(): AppConfig {
         val raw = prefs.getString("config_json", null) ?: return AppConfig()
         return try {
@@ -41,22 +45,8 @@ class ConfigManager(context: Context) {
         return cfg.mutedUsers.any { it.equals(author.trim(), ignoreCase = true) }
     }
 
-    fun cleanUsernameForSpeech(author: String): String {
-        var name = author.trim().removePrefix("@")
-        // Replace common separators with spaces
-        name = name.replace(Regex("[_\\.#\\-@]+"), " ")
-        // Split CamelCase / acronyms: VultureZoneGaming -> Vulture Zone Gaming, RahulYT -> Rahul YT
-        name = name.replace(Regex("([a-z])([A-Z])"), "$1 $2")
-        name = name.replace(Regex("([A-Z]+)([A-Z][a-z])"), "$1 $2")
-        // Strip trailing digits only when letters precede them (e.g. Rahul9876 -> Rahul)
-        val noTrailDigits = name.replace(Regex("([A-Za-z])\\s*\\d+$"), "$1").trim()
-        if (noTrailDigits.isNotEmpty()) {
-            name = noTrailDigits
-        }
-        // Add spaces between remaining letter-digit boundaries
-        name = name.replace(Regex("([A-Za-z])(\\d)"), "$1 $2")
-        name = name.replace(Regex("(\\d)([A-Za-z])"), "$1 $2")
-        return name.replace(Regex("\\s+"), " ").trim().ifEmpty { author.trim() }
+    fun cleanUsernameForSpeech(author: String, cfg: AppConfig = load()): String {
+        return NameSplitter.cleanForSpeech(author, cfg.customNames)
     }
 
     fun formatForSpeech(msg: ChatMessage, cfg: AppConfig): String? {
@@ -88,7 +78,7 @@ class ConfigManager(context: Context) {
         }
 
         return if (cfg.readUsername) {
-            val cleanUser = cleanUsernameForSpeech(msg.author)
+            val cleanUser = cleanUsernameForSpeech(msg.author, cfg)
             "$cleanUser: $body"
         } else {
             body

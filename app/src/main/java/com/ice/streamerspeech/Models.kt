@@ -63,5 +63,6 @@ data class AppConfig(
     var obsVoiceOn: Boolean = false,
     var focusUser: String? = null,
     var mutedUsers: MutableSet<String> = mutableSetOf("nightbot", "streamelements"),
-    var mutedKeywords: MutableSet<String> = mutableSetOf()
+    var mutedKeywords: MutableSet<String> = mutableSetOf(),
+    var customNames: MutableMap<String, String> = mutableMapOf()
 )
