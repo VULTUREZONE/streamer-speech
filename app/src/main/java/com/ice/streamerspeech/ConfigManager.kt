@@ -79,7 +79,7 @@ class ConfigManager(context: Context) {
 
         return if (cfg.readUsername) {
             val cleanUser = cleanUsernameForSpeech(msg.author, cfg)
-            "$cleanUser: $body"
+            "$cleanUser said, $body"
         } else {
             body
         }

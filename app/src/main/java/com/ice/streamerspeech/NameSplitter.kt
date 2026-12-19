@@ -65,7 +65,14 @@ object NameSplitter {
                 listOf(token)
             }
         }
-        return result.joinToString(" ").trim().ifEmpty { rawTrim }
+        val normalized = result.map { tok ->
+            if (tok.length >= 3 && tok.all { it in 'A'..'Z' }) {
+                tok.lowercase().replaceFirstChar { it.uppercaseChar() }
+            } else {
+                tok
+            }
+        }
+        return normalized.joinToString(" ").trim().ifEmpty { rawTrim }
     }
 
     /**

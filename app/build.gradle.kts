@@ -11,8 +11,8 @@ android {
         applicationId = "com.ice.streamerspeech"
         minSdk = 24
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.4.2"
+        versionCode = 11
+        versionName = "1.4.4"
     }
 
     buildTypes {

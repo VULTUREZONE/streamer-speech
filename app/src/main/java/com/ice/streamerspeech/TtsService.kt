@@ -237,9 +237,10 @@ class TtsService : Service(), TextToSpeech.OnInitListener {
 
     private fun notifyUI() {
         val qSize = synchronized(queue) { queue.size }
+        val cur = currentMsg
         val statusText = when {
             mutedAll -> "Muted"
-            currentMsg != null -> "${currentMsg!!.author}: ${currentMsg!!.text}"
+            cur != null -> "${cur.author}: ${cur.text}"
             !autoRead -> "Paused • Q:$qSize"
             else -> "Listening • Q:$qSize"
         }

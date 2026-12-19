@@ -31,6 +31,12 @@
     const text = (document.body && document.body.innerText || '').toLowerCase();
     const hasChatList = !!document.querySelector('#items.yt-live-chat-item-list-renderer');
     if (!hasChatList) {
+      if (text.includes('chat is disabled') || text.includes('chat is turned off')) {
+        if (window.YTBridge && window.YTBridge.onStatus) {
+          window.YTBridge.onStatus('Chat is disabled for this stream');
+        }
+        return true;
+      }
       if (
         text.includes('members-only') ||
         text.includes('private video') ||

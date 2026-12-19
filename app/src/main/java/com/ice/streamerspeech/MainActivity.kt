@@ -177,6 +177,32 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         setupRecyclerView()
         setupWebView()
         setupControls()
+        handleShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
+        if (shared.isEmpty()) return
+        val urlMatch = Regex("https?://\\S+").find(shared)?.value ?: shared
+        val extracted = extractYouTubeId(urlMatch)
+        if (extracted.length == 11 || extracted.startsWith("@")) {
+            val cfg = configManager.load()
+            cfg.youtubeId = urlMatch
+            cfg.useYouTubeOAuth = false
+            configManager.save(cfg)
+            Toast.makeText(this, "YouTube link loaded: $extracted", Toast.LENGTH_SHORT).show()
+            reconnectAll()
+        } else {
+            Toast.makeText(this, "Not a valid YouTube link or @handle", Toast.LENGTH_SHORT).show()
+        }
+        intent.action = null
     }
 
     private fun setupRecyclerView() {
@@ -234,6 +260,42 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
                         val js = assets.open("yt_chat.js").bufferedReader().readText()
                         view?.evaluateJavascript(js, null)
                     } catch (_: Exception) {
+                    }
+                    return
+                }
+                if (currentUrl.contains("/@") && currentUrl.contains("/live")) {
+                    // Check if YouTube rendered a live video canonical URL or if channel is offline
+                    val checkJs = """
+                        (function() {
+                            var canon = document.querySelector('link[rel="canonical"]');
+                            var href = canon ? (canon.getAttribute('href') || '') : '';
+                            if (href.indexOf('watch?v=') !== -1) return href;
+                            var html = document.documentElement ? document.documentElement.innerHTML : '';
+                            var m = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+                            var liveFlag = html.indexOf('"isLive":true') !== -1 || html.indexOf('"isLiveNow":true') !== -1;
+                            if (m && liveFlag) return 'https://www.youtube.com/watch?v=' + m[1];
+                            return 'OFFLINE';
+                        })();
+                    """.trimIndent()
+                    view?.evaluateJavascript(checkJs) { res ->
+                        val cleaned = res?.trim()?.trim('"') ?: "OFFLINE"
+                        if (cleaned.startsWith("http")) {
+                            val vid = extractYouTubeId(cleaned)
+                            if (vid.length == 11) {
+                                statsPoller.start(vid)
+                                setLiveStatus("CONNECTING", null)
+                                view.loadUrl("https://www.youtube.com/live_chat?is_popout=1&v=$vid")
+                                return@evaluateJavascript
+                            }
+                        }
+                        if (currentLiveState == "CONNECTING") {
+                            setLiveStatus("OFFLINE", null)
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Channel offline (for unlisted stream, paste direct link)",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             }
@@ -559,7 +621,9 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
             Regex("v=([a-zA-Z0-9_-]{11})"),
             Regex("youtu\\.be/([a-zA-Z0-9_-]{11})"),
             Regex("live/([a-zA-Z0-9_-]{11})"),
-            Regex("shorts/([a-zA-Z0-9_-]{11})")
+            Regex("shorts/([a-zA-Z0-9_-]{11})"),
+            Regex("embed/([a-zA-Z0-9_-]{11})"),
+            Regex("studio\\.youtube\\.com/video/([a-zA-Z0-9_-]{11})")
         )
         for (p in patterns) {
             val m = p.find(s)
@@ -575,11 +639,16 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
             Toast.makeText(this, "$reason — Sign in with Google for Private/Members.", Toast.LENGTH_LONG).show()
             return
         }
+        val targetId = extractYouTubeId(cfg.youtubeId)
+        if (targetId.length != 11) {
+            Toast.makeText(this, "Google Login mode needs a direct video link or 11-char ID (not @handle)", Toast.LENGTH_LONG).show()
+            return
+        }
         usingOAuthNow = true
         updateStatusLabels()
         binding.ytWebView.loadUrl("about:blank")
         Toast.makeText(this, "Switching to Google Login mode...", Toast.LENGTH_SHORT).show()
-        ytOAuthClient.start(acct, extractYouTubeId(cfg.youtubeId))
+        ytOAuthClient.start(acct, targetId)
     }
 
     private fun reconnectAll() {
@@ -802,6 +871,8 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
                 Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                 if (msg.contains("connected", ignoreCase = true)) {
                     setLiveStatus("LIVE", currentViewers)
+                } else if (msg.contains("disabled", ignoreCase = true)) {
+                    setLiveStatus("OFFLINE", null)
                 }
             }
         }
