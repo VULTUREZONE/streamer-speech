@@ -491,7 +491,7 @@ class MainActivity : AppCompatActivity(), TtsService.Listener {
         if (s.isEmpty() || s.startsWith("@")) return s
         val patterns = listOf(
             Regex("v=([a-zA-Z0-9_-]{11})"),
-            Regex("youtu\.be/([a-zA-Z0-9_-]{11})"),
+            Regex("youtu\\.be/([a-zA-Z0-9_-]{11})"),
             Regex("live/([a-zA-Z0-9_-]{11})")
         )
         for (p in patterns) {
